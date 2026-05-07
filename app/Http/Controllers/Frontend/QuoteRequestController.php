@@ -5,6 +5,9 @@ namespace App\Http\Controllers\Frontend;
 use App\Http\Controllers\Controller;
 use App\Models\Cart;
 use App\Models\QuoteRequest;
+use App\Models\Notification;
+use App\Models\User;
+use App\Models\Admin;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -13,47 +16,67 @@ use Inertia\Response;
 
 class QuoteRequestController extends Controller
 {
-  public function create(Request $request): Response
-{
-    $user = $request->user();
+    public function create(Request $request): Response
+    {
+        $user = $request->user();
 
-    $cartItems = Cart::query()
-        ->with('product')
-        ->where('user_id', $user->id)
-        ->get()
-        ->filter(fn (Cart $cartItem) => $cartItem->product)
-        ->values();
+        $cartItems = Cart::query()
+            ->with('product')
+            ->where('user_id', $user->id)
+            ->get()
+            ->filter(fn(Cart $cartItem) => $cartItem->product)
+            ->values();
 
-    $items = $cartItems->map(function (Cart $cartItem) {
-        return [
-            'product_id' => $cartItem->product->id,
-            'name' => $cartItem->product->name,
-            'sku' => $cartItem->product->sku,
-            'image' => $cartItem->product->image,
-            'quantity' => (int) $cartItem->quantity,
-            'price' => $cartItem->product->price !== null
-                ? (float) $cartItem->product->price
-                : null,
-        ];
-    })->values();
+        $items = $cartItems->map(function (Cart $cartItem) {
+            return [
+                'product_id' => $cartItem->product->id,
+                'name' => $cartItem->product->name,
+                'sku' => $cartItem->product->sku,
+                'image' => $cartItem->product->image,
+                'quantity' => (int) $cartItem->quantity,
+                'price' => $cartItem->product->price !== null
+                    ? (float) $cartItem->product->price
+                    : null,
+            ];
+        })->values();
 
-    return Inertia::render('frontend/requestquote', [
-        'cartItems' => $items,
-        'formDefaults' => [
-            'full_name' => $user->name ?? '',
-            'email' => $user->email ?? '',
-            'phone' => $user->phone ?? '',
-            'address' => collect([
-                $user->address_line1 ?? null,
-                $user->address_line2 ?? null,
-            ])->filter()->implode(', '),
-            'city' => $user->city ?? '',
-            'state' => $user->state ?? '',
-            'country' => $user->country ?? '',
-            'notes' => '',
-        ],
-    ]);
-}
+        return Inertia::render('frontend/requestquote', [
+            'cartItems' => $items,
+            'formDefaults' => [
+                'full_name' => $user->name ?? '',
+                'email' => $user->email ?? '',
+                'phone' => $user->phone ?? '',
+                'address' => collect([
+                    $user->address_line1 ?? null,
+                    $user->address_line2 ?? null,
+                ])->filter()->implode(', '),
+                'city' => $user->city ?? '',
+                'state' => $user->state ?? '',
+                'country' => $user->country ?? '',
+                'notes' => '',
+            ],
+        ]);
+
+        $admins = User::query()
+            ->where('role', 'admin')
+            ->get();
+
+        foreach ($admins as $admin) {
+            Notification::create([
+                'user_id' => $admin->id,
+                'type' => 'quote_request_submitted',
+                'title' => 'New Quote Request Submitted',
+                'message' => "Quote request {$createdQuoteRequest->reference} was submitted by {$createdQuoteRequest->full_name}.",
+                'action_url' => "/admin/requests/{$createdQuoteRequest->id}",
+                'level' => 'info',
+                'data' => [
+                    'quote_request_id' => $createdQuoteRequest->id,
+                    'reference' => $createdQuoteRequest->reference,
+                    'status' => $createdQuoteRequest->status,
+                ],
+            ]);
+        }
+    }
 
     public function store(Request $request): RedirectResponse
     {
@@ -74,7 +97,7 @@ class QuoteRequestController extends Controller
             ->with('product')
             ->where('user_id', $user->id)
             ->get()
-            ->filter(fn (Cart $cartItem) => $cartItem->product)
+            ->filter(fn(Cart $cartItem) => $cartItem->product)
             ->values();
 
         if ($cartItems->isEmpty()) {
@@ -132,6 +155,14 @@ class QuoteRequestController extends Controller
                 ->where('user_id', $user->id)
                 ->delete();
         });
+
+        $cart = session('cart', []);
+
+foreach ($cart as $item) {
+    if ($item['price'] !== null) {
+        abort(400, 'RFQ only allowed for unpriced items');
+    }
+}
 
         return to_route('dashboard.requests')
             ->with('success', 'Quote request submitted successfully.');
@@ -227,4 +258,62 @@ class QuoteRequestController extends Controller
 
         return $reference;
     }
+
+    public function accept(QuoteRequest $quoteRequest) {
+
+        abort_unless($quoteRequest->user_id === auth()->id(), 403);
+
+
+        if (!in_array($quoteRequest->status, ['sent', 'under_review'])) {
+            return back()->with('error', 'This quote cannot be accepted.');
+        }
+
+
+        $quoteRequest->update([
+            'status' => 'accepted',
+            'accepted_at' => now(),
+        ]);
+
+
+   return redirect()->route('dashboard.quotes.checkout', [
+    'quoteRequest' => $quoteRequest->id
+]);
+    }
+
+   public function decline(QuoteRequest $quoteRequest)
+{
+    abort_unless($quoteRequest->user_id === auth()->id(), 403);
+
+    $quoteRequest->update([
+        'status' => 'rejected',
+    ]);
+
+    return back()->with('success', 'Quote declined.');
+}
+
+public function quotesIndex(Request $request): Response
+{
+    $quotes = QuoteRequest::query()
+        ->where('user_id', $request->user()->id)
+        ->whereIn('status', ['quoted', 'accepted', 'converted', 'expired'])
+        ->latest()
+        ->get()
+        ->map(function (QuoteRequest $quote) {
+            return [
+                'id' => $quote->id,
+                'reference' => $quote->reference,
+                'title' => "Quotation for " . ($quote->items->first()->product_name_snapshot ?? 'Items'),
+                'issuedAt' => optional($quote->quoted_at)->format('M d, Y') ?? $quote->created_at->format('M d, Y'),
+                'validUntil' => optional($quote->expires_at)->format('M d, Y') ?? 'N/A',
+                'amount' => '₦' . number_format($quote->total, 2),
+                'status' => ucfirst(str_replace('_', ' ', $quote->status)),
+                'items' => $quote->items()->count() . ' line items',
+                'note' => $quote->admin_notes ?? 'No specific notes.',
+            ];
+        });
+
+    return Inertia::render('frontend/dashboard/quotes/index', [
+        'quotes' => $quotes
+    ]);
+}
 }

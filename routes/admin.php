@@ -6,6 +6,8 @@ use App\Http\Controllers\Admin\QuoteRequestController;
 use App\Http\Controllers\Admin\ManufacturerController;
 use App\Http\Controllers\Admin\CategoryController;
 use App\Http\Controllers\Admin\DashboardController;
+use App\Http\Controllers\Admin\OrderController;
+use App\Http\Controllers\Admin\OrderPaymentController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('admin')->name('admin.')->group(function () {
@@ -49,5 +51,12 @@ Route::prefix('admin')->name('admin.')->group(function () {
 
         Route::patch('/requests/{quoteRequest}', [QuoteRequestController::class, 'update'])
             ->name('requests.update');
+
+        // Order Routes
+        Route::get('/orders', [OrderController::class, 'index']);
+        Route::get('/orders/{id}', [OrderController::class, 'show']);
+        Route::patch('/orders/{id}/status', [OrderController::class, 'updateStatus']);
+        Route::patch('/orders/{id}/payment/approve', [OrderPaymentController::class, 'approve']);
+        Route::patch('/orders/{id}/payment/reject', [OrderPaymentController::class, 'reject']);
     });
 });

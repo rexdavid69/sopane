@@ -141,7 +141,7 @@ export default function AdminRequestShow({ requestQuote }: Props) {
     const submit = (e: React.FormEvent) => {
         e.preventDefault();
 
-        form.patch('/admin/requests/${requestQuote.id}', {
+        form.patch(`/admin/requests/${requestQuote.id}`, {
             preserveScroll: true,
         });
     };
@@ -180,8 +180,8 @@ export default function AdminRequestShow({ requestQuote }: Props) {
                     </div>
 
                     <button
-                        type="button"
-                        onClick={submit}
+                        type="submit"
+                        form="quote-request-form"
                         disabled={form.processing}
                         className="inline-flex items-center justify-center gap-2 rounded-xl bg-slate-900 px-5 py-3 text-sm font-semibold text-white transition hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-cyan-600 dark:hover:bg-cyan-500"
                     >
@@ -192,7 +192,7 @@ export default function AdminRequestShow({ requestQuote }: Props) {
 
                 <div className="grid gap-6 xl:grid-cols-3">
                     <div className="space-y-6 xl:col-span-2">
-                        <form onSubmit={submit} className="space-y-6">
+                        <form id="quote-request-form" onSubmit={submit} className="space-y-6">
                             <div className="rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-950">
                                 <div className="border-b border-slate-200 px-6 py-4 dark:border-slate-800">
                                     <h2 className="text-lg font-semibold text-slate-900 dark:text-white">

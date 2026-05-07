@@ -9,6 +9,24 @@ import {
 } from 'lucide-react';
 import UserLayout from '@/layouts/frontend/userlayout';
 
+interface Activity {
+    title: string;
+    description: string;
+    time: string;
+    status: 'info' | 'success' | 'warning';
+}
+
+interface Props {
+    stats: {
+        openRequests: number;
+        pendingQuotes: number;
+        activeOrders: number;
+        documents: number;
+    };
+
+    activities: Activity[];
+}
+
 interface StatCardProps {
     title: string;
     value: string;
@@ -31,9 +49,11 @@ function StatCard({ title, value, note, icon: Icon }: StatCardProps) {
                     <p className="text-sm font-medium text-slate-500 dark:text-slate-400">
                         {title}
                     </p>
+
                     <h3 className="mt-2 text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
                         {value}
                     </h3>
+
                     <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
                         {note}
                     </p>
@@ -70,6 +90,7 @@ function ActivityItem({
                         <h4 className="text-sm font-semibold text-slate-900 dark:text-white">
                             {title}
                         </h4>
+
                         <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
                             {description}
                         </p>
@@ -109,6 +130,7 @@ function QuickAction({
                     <h4 className="text-sm font-semibold text-slate-900 dark:text-white">
                         {title}
                     </h4>
+
                     <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
                         {description}
                     </p>
@@ -120,7 +142,7 @@ function QuickAction({
     );
 }
 
-export default function Overview() {
+export default function Overview({ stats, activities }: Props) {
     return (
         <UserLayout title="Overview">
             <div className="space-y-6">
@@ -130,9 +152,11 @@ export default function Overview() {
                             <p className="text-xs font-semibold uppercase tracking-[0.25em] text-cyan-300">
                                 Sopane Global Portal
                             </p>
+
                             <h1 className="mt-3 text-3xl font-bold tracking-tight md:text-4xl">
                                 Welcome back
                             </h1>
+
                             <p className="mt-3 max-w-xl text-sm leading-6 text-slate-300 md:text-base">
                                 Track your requests, quotations, orders, and
                                 business documents from one place.
@@ -170,25 +194,28 @@ export default function Overview() {
                 <section className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
                     <StatCard
                         title="Open Requests"
-                        value="04"
+                        value={stats.openRequests.toString()}
                         note="Requests currently being reviewed."
                         icon={ClipboardList}
                     />
+
                     <StatCard
                         title="Pending Quotes"
-                        value="02"
+                        value={stats.pendingQuotes.toString()}
                         note="Quotes awaiting your attention."
                         icon={FileText}
                     />
+
                     <StatCard
                         title="Active Orders"
-                        value="03"
+                        value={stats.activeOrders.toString()}
                         note="Orders in processing or delivery."
                         icon={FolderOpen}
                     />
+
                     <StatCard
                         title="Documents"
-                        value="12"
+                        value={stats.documents.toString()}
                         note="Recent business files available."
                         icon={ShoppingBag}
                     />
@@ -201,6 +228,7 @@ export default function Overview() {
                                 <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
                                     Recent Activity
                                 </h2>
+
                                 <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
                                     A quick summary of your latest portal
                                     activity.
@@ -216,30 +244,23 @@ export default function Overview() {
                         </div>
 
                         <div className="space-y-4">
-                            <ActivityItem
-                                title="Quote Q-2031 sent"
-                                description="Your quotation for maritime connectivity equipment is now available for review."
-                                time="2 hours ago"
-                                status="info"
-                            />
-                            <ActivityItem
-                                title="Order O-889 confirmed"
-                                description="Your recent order has been confirmed and is moving into processing."
-                                time="Yesterday"
-                                status="success"
-                            />
-                            <ActivityItem
-                                title="Request R-1002 awaiting information"
-                                description="Additional technical details are needed to complete the request review."
-                                time="2 days ago"
-                                status="warning"
-                            />
-                            <ActivityItem
-                                title="Invoice document uploaded"
-                                description="A new invoice has been added to your documents section."
-                                time="3 days ago"
-                                status="info"
-                            />
+                            {activities.length > 0 ? (
+                                activities.map((activity, index) => (
+                                    <ActivityItem
+                                        key={index}
+                                        title={activity.title}
+                                        description={activity.description}
+                                        time={activity.time}
+                                        status={activity.status}
+                                    />
+                                ))
+                            ) : (
+                                <div className="rounded-2xl border border-dashed border-slate-300 p-6 text-center dark:border-white/10">
+                                    <p className="text-sm text-slate-500 dark:text-slate-400">
+                                        No recent activity found.
+                                    </p>
+                                </div>
+                            )}
                         </div>
                     </div>
 
@@ -248,29 +269,37 @@ export default function Overview() {
                             <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
                                 Action Required
                             </h2>
+
                             <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
                                 Items that may need your attention.
                             </p>
 
                             <div className="mt-5 space-y-3">
-                                <div className="rounded-2xl bg-slate-50 p-4 dark:bg-white/5">
-                                    <p className="text-sm font-semibold text-slate-900 dark:text-white">
-                                        Review pending quotation
-                                    </p>
-                                    <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-                                        Quote Q-2031 is ready for your review.
-                                    </p>
-                                </div>
+                                {stats.pendingQuotes > 0 && (
+                                    <div className="rounded-2xl bg-slate-50 p-4 dark:bg-white/5">
+                                        <p className="text-sm font-semibold text-slate-900 dark:text-white">
+                                            Review pending quotations
+                                        </p>
 
-                                <div className="rounded-2xl bg-slate-50 p-4 dark:bg-white/5">
-                                    <p className="text-sm font-semibold text-slate-900 dark:text-white">
-                                        Submit missing request details
-                                    </p>
-                                    <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-                                        Request R-1002 needs specification
-                                        confirmation.
-                                    </p>
-                                </div>
+                                        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+                                            You have pending quotations awaiting
+                                            review.
+                                        </p>
+                                    </div>
+                                )}
+
+                                {stats.openRequests > 0 && (
+                                    <div className="rounded-2xl bg-slate-50 p-4 dark:bg-white/5">
+                                        <p className="text-sm font-semibold text-slate-900 dark:text-white">
+                                            Open requests in progress
+                                        </p>
+
+                                        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+                                            Some requests are still under
+                                            processing.
+                                        </p>
+                                    </div>
+                                )}
                             </div>
                         </div>
 
@@ -278,6 +307,7 @@ export default function Overview() {
                             <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
                                 Quick Actions
                             </h2>
+
                             <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
                                 Jump straight into the most common tasks.
                             </p>
@@ -289,12 +319,14 @@ export default function Overview() {
                                     description="Start a new product or service request."
                                     icon={Plus}
                                 />
+
                                 <QuickAction
                                     href="/dashboard/quotes"
                                     title="Review quotations"
                                     description="Open your latest quotations and approvals."
                                     icon={FileText}
                                 />
+
                                 <QuickAction
                                     href="/dashboard/documents"
                                     title="Open documents"

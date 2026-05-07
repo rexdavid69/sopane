@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\QuoteRequest;
+use App\Models\Notification;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -178,12 +179,30 @@ class QuoteRequestController extends Controller
                 'tax' => $tax,
                 'subtotal' => $subtotal,
                 'total' => $total,
-                'reviewed_by' => $request->user()->id,
                 'reviewed_at' => now(),
                 'quoted_at' => $quotedAt,
                 'expires_at' => $validated['expires_at'] ?? null,
             ]);
         });
+
+        $quoteRequest->refresh();
+
+        if ($quoteRequest->user_id) {
+            Notification::create([
+                'user_id' => $quoteRequest->user_id,
+                'type' => 'quote_request_updated',
+                'title' => 'Your Quote Request Was Updated',
+                'message' => "Your request {$quoteRequest->reference} is now {$quoteRequest->status}.",
+                'action_url' => "/dashboard/requests/{$quoteRequest->id}",
+                'level' => $quoteRequest->status === 'quoted' ? 'success' : 'info',
+                'data' => [
+                    'quote_request_id' => $quoteRequest->id,
+                    'reference' => $quoteRequest->reference,
+                    'status' => $quoteRequest->status,
+                    'total' => $quoteRequest->total,
+                ],
+            ]);
+        }
 
         return back()->with('success', 'Quote request updated successfully.');
     }

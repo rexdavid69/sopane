@@ -14,6 +14,7 @@ class Payment extends Model
         'status',
         'method',
         'transaction_data',
+        'proof',
     ];
 
     protected $casts = [

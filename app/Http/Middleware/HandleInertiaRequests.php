@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Models\Cart;
+use App\Models\Notification;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
@@ -48,13 +49,43 @@ class HandleInertiaRequests extends Middleware
             ->all();
 
         $cartCount = collect($cartItems)->sum('quantity');
+
         $cartTotal = collect($cartItems)->sum(function (array $item) {
             return ($item['price'] ?? 0) * $item['quantity'];
         });
+
         $hasUnpricedItems = collect($cartItems)->contains(
             fn ($item) => is_null($item['price'])
         );
+
         $hasOnlyPricedItems = count($cartItems) > 0 && ! $hasUnpricedItems;
+
+        $notifications = [];
+        $unreadNotificationCount = 0;
+
+        if ($user) {
+            $notifications = $user->notifications()
+                ->latest()
+                ->take(10)
+                ->get()
+                ->map(function (Notification $notification) {
+                    return [
+                        'id' => $notification->id,
+                        'type' => $notification->type,
+                        'title' => $notification->title,
+                        'message' => $notification->message,
+                        'action_url' => $notification->action_url,
+                        'level' => $notification->level,
+                        'data' => $notification->data,
+                        'read_at' => $notification->read_at?->toDateTimeString(),
+                        'created_at' => $notification->created_at?->toDateTimeString(),
+                    ];
+                })
+                ->values()
+                ->all();
+
+            $unreadNotificationCount = $user->unreadNotifications()->count();
+        }
 
         return [
             ...parent::share($request),
@@ -75,6 +106,10 @@ class HandleInertiaRequests extends Middleware
                 'hasUnpricedItems' => $hasUnpricedItems,
                 'hasOnlyPricedItems' => $hasOnlyPricedItems,
                 'canCheckout' => count($cartItems) > 0 && $hasOnlyPricedItems,
+            ],
+            'notifications' => [
+                'items' => $notifications,
+                'unreadCount' => $unreadNotificationCount,
             ],
         ];
     }
